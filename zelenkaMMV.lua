@@ -3,7 +3,8 @@ local LP = Players.LocalPlayer
 if CG:FindFirstChild("ZelenkaMMVGui") then CG.ZelenkaMMVGui:Destroy() end
 
 local State = {
-    ESP = true, SilentAim = false, FOVVisible = false, FOVSize = 120,
+    ESP = true, EspMurd = true, EspSheriff = true, EspInno = true, EspGun = true,
+    SilentAim = false, FOVVisible = false, FOVSize = 180,
     AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false,
     WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false,
     Stretch = false, StretchAmount = 0.75,
@@ -74,6 +75,18 @@ local function FindRole(role)
             if h and h.Health > 0 then return p end
         end
     end
+end
+
+local function FindSheriffOrHero()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character then
+            local h = p.Character:FindFirstChildOfClass("Humanoid")
+            if h and h.Health > 0 and HasItem(p, {"Gun", "Revolver"}) then
+                return p
+            end
+        end
+    end
+    return FindRole("Sheriff") or FindRole("Hero")
 end
 
 local function IsInFOV(target)
@@ -384,7 +397,7 @@ local topDrag = Make("Frame", {Size = UDim2.new(1, -85, 0, 42), BackgroundTransp
 MakeDraggable(main, topDrag)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.0", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.1", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide) main.Visible = not hide miniPill.Visible = hide end
@@ -679,12 +692,15 @@ local function ClearESP()
     for _, p in ipairs(Players:GetPlayers()) do if p.Character and p.Character:FindFirstChild("CleanHL") then p.Character.CleanHL:Destroy() end end
     local g = workspace:FindFirstChild("CleanGunHL", true) if g then g:Destroy() end
 end
-Toggle(pEsp, "Role & Gun ESP", "Highlight Murderer, Sheriff, Hero & Gun", true, function(v) State.ESP = v if not v then ClearESP() end end)
+Toggle(pEsp, "Show Murderer", "Highlight Murderer in red", true, function(v) State.EspMurd = v end)
+Toggle(pEsp, "Show Sheriff / Hero", "Highlight Sheriff (blue) & Hero (gold)", true, function(v) State.EspSheriff = v end)
+Toggle(pEsp, "Show Innocent", "Highlight Innocent players in green", true, function(v) State.EspInno = v end)
+Toggle(pEsp, "Show Dropped Gun", "Highlight dropped gun on the map", true, function(v) State.EspGun = v end)
 
 Section(pSheriff, "Gun Silent Aim")
 Toggle(pSheriff, "Silent Aim Enabled", "Murderer predictive aim on click/tap", false, function(v) State.SilentAim = v end)
 Toggle(pSheriff, "FOV Visible", "FOV ring on screen — only targets inside FOV", false, function(v) State.FOVVisible = v end)
-Slider(pSheriff, "FOV Size", "Ring radius (px)", 30, 250, State.FOVSize, false, function(v) return v .. "px" end, function(v) State.FOVSize = v end)
+Slider(pSheriff, "FOV Size", "Ring radius (px)", 30, 600, State.FOVSize, false, function(v) return v .. "px" end, function(v) State.FOVSize = v end)
 Toggle(pSheriff, "Auto Ping Sync", "Automatically match prediction to your ping", true, function(v) State.AutoPing = v end)
 local setPred = Slider(pSheriff, "Prediction", "Ping compensation factor", 0.0, 6.0, State.Prediction, true, function(v) return string.format("%.1f (%dms)", v, math.floor(v * 42)) end, function(v) State.Prediction = v end)
 
@@ -741,7 +757,7 @@ Make("UICorner", {CornerRadius = UDim.new(1, 0)}, fovRing)
 local fovStroke = Make("UIStroke", {Color = Theme.Bright, Thickness = 1.5}, fovRing)
 OnTheme(function() fovStroke.Color = Theme.Bright end)
 
--- Маркер цели над головой для SA: Murder (как в PulseHub)
+-- Маркер цели над головой для SA: Murder
 local knifeMarker = Make("BillboardGui", {Name = "ZelenkaKnifeTarget", Size = UDim2.fromOffset(96, 26), StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0), AlwaysOnTop = true, ResetOnSpawn = false, Enabled = false}, gui)
 local kmLabel = Make("TextLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Color3.fromRGB(255, 110, 65), TextStrokeTransparency = 0.3, Text = "TARGET"}, knifeMarker)
 
@@ -777,7 +793,7 @@ task.spawn(function()
     end
 end)
 
--- Безопасный перехват WeaponService из PulseHub (с newcclosure, без ошибки Plugin)
+-- Безопасный перехват WeaponService (с newcclosure, без ошибки Plugin)
 pcall(function()
     local services = RS:FindFirstChild("ClientServices")
     local mod = services and services:FindFirstChild("WeaponService")
@@ -860,20 +876,37 @@ end)
 
 task.spawn(function()
     while gui and gui.Parent do
-        if State.ESP then
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LP and p.Character then
-                    local h, hl = p.Character:FindFirstChildOfClass("Humanoid"), p.Character:FindFirstChild("CleanHL")
-                    if h and h.Health > 0 then
-                        local col = Cols[GetRole(p)] or Cols.Innocent
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and p.Character then
+                local h = p.Character:FindFirstChildOfClass("Humanoid")
+                local hl = p.Character:FindFirstChild("CleanHL")
+                if h and h.Health > 0 then
+                    local role = GetRole(p)
+                    local show = (role == "Murderer" and State.EspMurd)
+                        or ((role == "Sheriff" or role == "Hero") and State.EspSheriff)
+                        or (role == "Innocent" and State.EspInno)
+                    if show then
+                        local col = Cols[role] or Cols.Innocent
                         if not hl then hl = Make("Highlight", {Name = "CleanHL", DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 0.55}, p.Character) end
                         hl.FillColor, hl.OutlineColor = col, col
-                    elseif hl then hl:Destroy() end
+                    elseif hl then
+                        hl:Destroy()
+                    end
+                elseif hl then
+                    hl:Destroy()
                 end
             end
-            local gd = workspace:FindFirstChild("GunDrop", true)
-            if gd and not gd:FindFirstChild("CleanGunHL") then Make("Highlight", {Name = "CleanGunHL", FillColor = Color3.fromRGB(255, 215, 0), DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, gd) end
-        else ClearESP() end
+        end
+
+        local gd = workspace:FindFirstChild("GunDrop", true)
+        if gd then
+            local ghl = gd:FindFirstChild("CleanGunHL")
+            if State.EspGun then
+                if not ghl then Make("Highlight", {Name = "CleanGunHL", FillColor = Color3.fromRGB(255, 215, 0), DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, gd) end
+            elseif ghl then
+                ghl:Destroy()
+            end
+        end
         task.wait(0.25)
     end
     ClearESP()
