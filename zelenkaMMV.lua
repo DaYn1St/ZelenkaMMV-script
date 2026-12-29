@@ -131,11 +131,25 @@ local function ShootMurderer(autoEquip, checkFOV)
     local state = hum:GetState()
     local inAir = (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall or math.abs(vel.Y) > 2.5)
 
-    local horizOffset = Vector3.new(vel.X * 0.75, 0, vel.Z * 0.75) * (pr / 15) + (hum.MoveDirection * pr)
+    local horizScale = inAir and 0.65 or 0.75
+    local horizOffset = Vector3.new(vel.X * horizScale, 0, vel.Z * horizScale) * (pr / 15) + (hum.MoveDirection * (pr * (inAir and 0.85 or 1.0)))
+
     local vertOffset = 0
     if inAir then
-        local t = math.clamp(pr / 18, 0.04, 0.25)
-        vertOffset = (vel.Y * t) - (0.5 * workspace.Gravity * (t * t) * 0.65)
+        local t = math.clamp(pr / 20, 0.03, 0.22)
+        local rawY = (vel.Y * t) - (0.5 * workspace.Gravity * (t * t))
+        vertOffset = (vel.Y > 0) and (rawY * 0.55) or (rawY * 0.75)
+
+        if vertOffset < 0 then
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {m.Character, c}
+            local ok, hit = pcall(function() return workspace:Raycast(torso.Position, Vector3.new(0, vertOffset - 2.8, 0), params) end)
+            if ok and hit then
+                local maxDrop = -(torso.Position.Y - hit.Position.Y - 2.8)
+                vertOffset = math.max(vertOffset, math.min(0, maxDrop))
+            end
+        end
     end
 
     local targetPos = torso.Position + horizOffset + Vector3.new(0, vertOffset, 0)
@@ -638,7 +652,7 @@ MakeDraggable(splash, splash)
 
 Make("ImageLabel", {Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 22, 0, 14), BackgroundTransparency = 1, Image = ImgId("117779127559874"), ZIndex = 71}, splash)
 local splashTitle = Make("TextLabel", {Size = UDim2.new(1, -68, 0, 28), Position = UDim2.new(0, 62, 0, 16), BackgroundTransparency = 1, Text = "Zelenka MMV & MM2", TextColor3 = Theme.Bright, Font = Enum.Font.GothamBlack, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71}, splash)
-Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.2 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
+Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.3 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
 
 local startBtn = Make("TextButton", {Size = UDim2.new(0, 108, 0, 32), Position = UDim2.new(1, -16, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Theme.Main, Text = "Start  →", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 71}, splash)
 Make("UICorner", {CornerRadius = UDim.new(0, 9)}, startBtn)
@@ -654,7 +668,7 @@ startBtn.MouseButton1Click:Connect(function()
 end)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.2", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.3", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide)
@@ -1222,7 +1236,7 @@ task.spawn(function()
         if gd and not hadGunDrop then hadGunDrop = true Notify("ZelenkaMMV", "Gun dropped on the map!") elseif not gd then hadGunDrop = false end
         if State.AutoGrab and gd then GrabGun() end
         local m = FindRole("Murderer")
-        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "lol ez") end
+        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "смехуятина 67") end
         task.wait(0.35)
     end
 end)
@@ -1230,7 +1244,7 @@ end)
 task.spawn(function()
     while gui and gui.Parent do
         task.wait(900)
-        if gui and gui.Parent then Notify("ZelenkaMMV", "Enjoying the script? Like script on HaxHell or Rscripts!") end
+        if gui and gui.Parent then Notify("ZelenkaMMV", "Enjoying the script? Like it!") end
     end
 end)
 
