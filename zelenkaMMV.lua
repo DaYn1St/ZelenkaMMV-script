@@ -129,16 +129,16 @@ local function ShootMurderer(autoEquip, checkFOV)
 
     local vel = torso.AssemblyLinearVelocity
     local state = hum:GetState()
-    local inAir = (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall or math.abs(vel.Y) > 2.5)
+    local inAir = (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall or math.abs(vel.Y) > 4)
 
     local horizScale = inAir and 0.65 or 0.75
     local horizOffset = Vector3.new(vel.X * horizScale, 0, vel.Z * horizScale) * (pr / 15) + (hum.MoveDirection * (pr * (inAir and 0.85 or 1.0)))
 
     local vertOffset = 0
-    if inAir then
-        local t = math.clamp(pr / 20, 0.03, 0.22)
+    if inAir and math.abs(vel.Y) > 4 then
+        local t = math.clamp(pr / 20, 0.03, 0.20)
         local rawY = (vel.Y * t) - (0.5 * workspace.Gravity * (t * t))
-        vertOffset = (vel.Y > 0) and (rawY * 0.55) or (rawY * 0.75)
+        vertOffset = (vel.Y > 0) and (rawY * 0.5) or (rawY * 0.7)
 
         if vertOffset < 0 then
             local params = RaycastParams.new()
@@ -318,6 +318,48 @@ local function SetSky(id)
     local s = Instance.new("Sky")
     s.SkyboxBk, s.SkyboxDn, s.SkyboxFt, s.SkyboxLf, s.SkyboxRt, s.SkyboxUp, s.StarCount = tex, tex, tex, tex, tex, tex, 0
     s.Parent = Lighting
+end
+local function TeleportTo(mode)
+    local c = LP.Character
+    local hrp = c and c:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    if mode == "Murderer" then
+        local m = FindRole("Murderer")
+        local thrp = m and m.Character and m.Character:FindFirstChild("HumanoidRootPart")
+        if thrp then hrp.CFrame = thrp.CFrame * CFrame.new(0, 0, 2.5) end
+    elseif mode == "Sheriff" then
+        local s = FindSheriffOrHero()
+        local thrp = s and s.Character and s.Character:FindFirstChild("HumanoidRootPart")
+        if thrp then hrp.CFrame = thrp.CFrame * CFrame.new(0, 0, 2.5) end
+    elseif mode == "Gun" then
+        local gd = workspace:FindFirstChild("GunDrop", true)
+        local pt = gd and (gd:IsA("BasePart") and gd or gd:FindFirstChildWhichIsA("BasePart", true))
+        if pt then hrp.CFrame = pt.CFrame + Vector3.new(0, 2.5, 0) end
+    elseif mode == "Lobby" then
+        local lobby = workspace:FindFirstChild("Lobby", true)
+        local sp = lobby and lobby:FindFirstChildWhichIsA("SpawnLocation", true)
+        if sp then hrp.CFrame = sp.CFrame + Vector3.new(0, 3.5, 0) return end
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("SpawnLocation") and obj:GetFullName():lower():find("lobby") then
+                hrp.CFrame = obj.CFrame + Vector3.new(0, 3.5, 0)
+                return
+            end
+        end
+    elseif mode == "Map" then
+        local spawns = {}
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if (obj:IsA("SpawnLocation") or obj.Name == "Spawn" or obj.Name == "PlayerSpawn") and obj:IsA("BasePart") then
+                if not obj:GetFullName():lower():find("lobby") then
+                    table.insert(spawns, obj)
+                end
+            end
+        end
+        if #spawns > 0 then
+            local pick = spawns[math.random(1, #spawns)]
+            hrp.CFrame = pick.CFrame + Vector3.new(0, 3.5, 0)
+        end
+    end
 end
 local TrackedBeams, BeamConn = {}, nil
 local BeamFolder = workspace:FindFirstChild("ZelenkaBeamHits") or Instance.new("Folder", workspace)
@@ -652,7 +694,7 @@ MakeDraggable(splash, splash)
 
 Make("ImageLabel", {Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 22, 0, 14), BackgroundTransparency = 1, Image = ImgId("117779127559874"), ZIndex = 71}, splash)
 local splashTitle = Make("TextLabel", {Size = UDim2.new(1, -68, 0, 28), Position = UDim2.new(0, 62, 0, 16), BackgroundTransparency = 1, Text = "Zelenka MMV & MM2", TextColor3 = Theme.Bright, Font = Enum.Font.GothamBlack, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71}, splash)
-Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.3 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
+Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.4 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
 
 local startBtn = Make("TextButton", {Size = UDim2.new(0, 108, 0, 32), Position = UDim2.new(1, -16, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Theme.Main, Text = "Start  →", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 71}, splash)
 Make("UICorner", {CornerRadius = UDim.new(0, 9)}, startBtn)
@@ -668,7 +710,7 @@ startBtn.MouseButton1Click:Connect(function()
 end)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.3", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.4", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide)
@@ -717,7 +759,7 @@ local caStroke = Make("UIStroke", {Color = Theme.Stroke, Thickness = 1, Transpar
 local ActiveTabName = "SA: Sheriff"
 local Tabs, Pages = {}, {}
 local function Tab(name, idx, def)
-    local b = Make("TextButton", {Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0.5, 0, 0, 8 + (idx - 1) * 34), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = def and Theme.TabAct or Theme.TabOff, BackgroundTransparency = def and 0.2 or 0.55, Text = "  " .. name, TextColor3 = def and Color3.new(1, 1, 1) or Color3.fromRGB(185, 195, 188), Font = Enum.Font.ArialBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, tabBar)
+    local b = Make("TextButton", {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0.5, 0, 0, 6 + (idx - 1) * 30), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = def and Theme.TabAct or Theme.TabOff, BackgroundTransparency = def and 0.2 or 0.55, Text = "  " .. name, TextColor3 = def and Color3.new(1, 1, 1) or Color3.fromRGB(185, 195, 188), Font = Enum.Font.ArialBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left}, tabBar)
     Make("UICorner", {CornerRadius = UDim.new(0, 7)}, b)
     local st = Make("UIStroke", {Color = Theme.Main, Thickness = def and 1.8 or 1.2, Transparency = def and 0.1 or 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
     local p = Make("ScrollingFrame", {Size = UDim2.new(1, -4, 1, -4), Position = UDim2.new(0, 2, 0, 4), BackgroundTransparency = 1, ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Main, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = def}, contentArea)
@@ -754,12 +796,13 @@ OnTheme(function()
 end)
 
 local pPlayer = Tab("Player", 1, false)
-local pVisual = Tab("Visual", 2, false)
-local pEsp = Tab("ESP", 3, false)
-local pSheriff = Tab("SA: Sheriff", 4, true)
-local pMurder = Tab("SA: Murder", 5, false)
-local pMobile = Tab("Mobile", 6, false)
-local pSettings = Tab("Settings", 7, false)
+local pTeleport = Tab("Teleport", 2, false)
+local pVisual = Tab("Visual", 3, false)
+local pEsp = Tab("ESP", 4, false)
+local pSheriff = Tab("SA: Sheriff", 5, true)
+local pMurder = Tab("SA: Murder", 6, false)
+local pMobile = Tab("Mobile", 7, false)
+local pSettings = Tab("Settings", 8, false)
 local function Section(p, txt)
     local f = Make("Frame", {Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1}, p)
     local l1 = Make("Frame", {Size = UDim2.new(0, 10, 0, 1), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.5, BorderSizePixel = 0}, f)
@@ -956,6 +999,13 @@ Toggle(pPlayer, "Auto Grab Gun", "Automatically grab dropped gun", false, functi
 BtnRow(pPlayer, "Grab Gun Now", "Teleport dropped gun to you [G]", "Grab", function() GrabGun() end)
 BtnRow(pPlayer, "Fling Murderer", "Launch murderer off the map", "Fling", function() local m = FindRole("Murderer") if m then task.spawn(Fling, m) end end)
 BtnRow(pPlayer, "Fling Sheriff", "Launch sheriff or hero off the map", "Fling", function() local s = FindSheriffOrHero() if s then task.spawn(Fling, s) end end)
+Section(pTeleport, "Map & Lobby")
+BtnRow(pTeleport, "TP to Map", "Teleport directly onto the active map", "TP", function() TeleportTo("Map") end)
+BtnRow(pTeleport, "TP to Lobby", "Return back to the lobby safely", "TP", function() TeleportTo("Lobby") end)
+Section(pTeleport, "Players & Items")
+BtnRow(pTeleport, "TP to Murderer", "Teleport behind the Murderer", "TP", function() TeleportTo("Murderer") end)
+BtnRow(pTeleport, "TP to Sheriff / Hero", "Teleport to Sheriff or Hero", "TP", function() TeleportTo("Sheriff") end)
+BtnRow(pTeleport, "TP to Dropped Gun", "Teleport directly to dropped gun", "TP", function() TeleportTo("Gun") end)
 
 Section(pVisual, "Gun Visuals")
 Toggle(pVisual, "Beam Color Changer", "Customize gun bullet trail color & size", false, function(v) SetBeamChanger(v) end)
