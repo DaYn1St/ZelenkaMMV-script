@@ -306,45 +306,95 @@ local function GrabGun()
     end)
 end
 
-local flinging = false
-local function Fling(t)
-    if flinging or not t or not t.Character then return end
+local isFlinging = false
+local function Fling(target)
+    if isFlinging or not target or not target.Character then return end
     local c = LP.Character
-    local h = c and c:FindFirstChildOfClass("Humanoid")
     local hrp = c and c:FindFirstChild("HumanoidRootPart")
-    local thrp = t.Character:FindFirstChild("HumanoidRootPart")
-    local thum = t.Character:FindFirstChildOfClass("Humanoid")
-    if not hrp or not thrp then return end
+    local hum = c and c:FindFirstChildOfClass("Humanoid")
+    local thrp = target.Character:FindFirstChild("HumanoidRootPart") or target.Character:FindFirstChild("UpperTorso")
+    local thum = target.Character:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or not thrp or not thum or thum.Health <= 0 then return end
 
-    flinging = true
-    local old = hrp.CFrame
-    local savedCol = {}
-    for _, part in ipairs(c:GetDescendants()) do if part:IsA("BasePart") then savedCol[part] = part.CanCollide end end
+    isFlinging = true
+    local cam = workspace.CurrentCamera
+    local oldSubject = cam.CameraSubject
+    local oldCF = hrp.CFrame
+    local oldAnti = State.AntiFling
+    State.AntiFling = false
 
-    local bv = Instance.new("BodyVelocity", hrp)
-    bv.MaxForce, bv.Velocity = Vector3.new(9e8, 9e8, 9e8), Vector3.zero
-    local noclipConn = Run.Stepped:Connect(function()
-        if c and c.Parent then for _, part in ipairs(c:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
-    end)
+    cam.CameraSubject = thum
 
-    local endT, ang = tick() + 1.35, 0
-    while tick() < endT and hrp.Parent and thrp.Parent do
-        ang += 135
+    local bav = Instance.new("BodyAngularVelocity")
+    bav.AngularVelocity = Vector3.new(0, 99999, 0)
+    bav.MaxTorque = Vector3.new(0, math.huge, 0)
+    bav.P = math.huge
+    bav.Parent = hrp
+
+    local bv = Instance.new("BodyVelocity")
+    bv.Velocity = Vector3.new(0, 0, 0)
+    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+    bv.P = math.huge
+    bv.Parent = hrp
+
+    local startTime = tick()
+    local step = 0
+    local conn
+
+    conn = Run.Heartbeat:Connect(function()
+        step = step + 1
+        local valid = c and c.Parent and hrp and hrp.Parent and target.Character and thrp and thrp.Parent and thum and thum.Health > 0
+        local flung = valid and (thrp.AssemblyLinearVelocity.Magnitude > 95 or (thrp.Position - oldCF.Position).Magnitude > 180)
+
+        if not valid or flung or (tick() - startTime > 1.8) then
+            conn:Disconnect()
+            if bav and bav.Parent then bav:Destroy() end
+            if bv and bv.Parent then bv:Destroy() end
+
+            for _, part in ipairs(c:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = true end
+            end
+
+            if hrp and hrp.Parent then
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.AssemblyAngularVelocity = Vector3.zero
+                hrp.CFrame = oldCF
+            end
+
+            if cam then
+                local myHum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                cam.CameraSubject = myHum or oldSubject
+            end
+
+            task.delay(0.15, function()
+                State.AntiFling = oldAnti
+                isFlinging = false
+            end)
+            return
+        end
+
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+
         local vel = thrp.AssemblyLinearVelocity
-        local moveDir = thum and thum.MoveDirection or Vector3.zero
-        hrp.CFrame = (thrp.CFrame + (vel * 0.16) + (moveDir * 1.4)) * CFrame.Angles(math.rad(ang), math.rad(ang), 0)
-        hrp.AssemblyLinearVelocity = Vector3.new(7e4, 9e4, 7e4)
-        hrp.AssemblyAngularVelocity = Vector3.new(9e4, 9e4, 9e4)
-        Run.Heartbeat:Wait()
-    end
+        local flatVel = Vector3.new(vel.X, 0, vel.Z)
+        local moveDir = (flatVel.Magnitude > 1) and flatVel.Unit or ((thum.MoveDirection.Magnitude > 0.1) and thum.MoveDirection.Unit or thrp.CFrame.LookVector)
+        local reachDist = (flatVel.Magnitude > 1) and (1 + ((step % 4) * 3.0)) or 0
 
-    noclipConn:Disconnect()
-    bv:Destroy()
-    for part, col in pairs(savedCol) do if part and part.Parent then part.CanCollide = col end end
-    if hrp and hrp.Parent then hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero hrp.CFrame = old + Vector3.new(0, 1.5, 0) end
-    if h and h.Parent then h:ChangeState(Enum.HumanoidStateType.GettingUp) end
-    flinging = false
+        local hitPos = thrp.Position + (moveDir * reachDist) + Vector3.new(0, 1.0, 0)
+        hrp.CFrame = CFrame.new(hitPos) * CFrame.Angles(math.rad(90), math.rad((step * 85) % 360), 0)
+        hrp.AssemblyAngularVelocity = Vector3.new(0, 99999, 0)
+    end)
 end
+
+local function FlingRole(roleName)
+    local target = (roleName == "Sheriff") and FindSheriffOrHero() or FindRole(roleName)
+    if target then 
+        Fling(target)
+    end
+end
+
 
 local origSky = Lighting:FindFirstChildOfClass("Sky")
 local origSkyClone = origSky and origSky:Clone() or nil
@@ -900,7 +950,7 @@ local function Toggle(p, txt, subTxt, def, cb)
     return r
 end
 
-local function BtnRow(p, txt, subTxt, btxt, cb)
+local function Slider(p, txt, subTxt, minV, maxV, defV, isFloat, fmtFn, cb)
     local r = Make("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.2}, p)
     Make("UICorner", {CornerRadius = UDim.new(0, 8)}, r)
     Make("UIStroke", {Color = Color3.fromRGB(55, 62, 58), Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, r)
@@ -1051,6 +1101,26 @@ local function FloatBtn(k, txt, iconId, pos, sz, defCol, cb)
     end)
     b.InputEnded:Connect(function(i) if (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then if hold and not mov then cb() end hold = false end end)
 end
+local function BtnRow(p, txt, subTxt, btnTxt, cb)
+    local h = (subTxt and subTxt ~= "") and 40 or 32
+    local r = Make("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.2}, p)
+    Make("UICorner", {CornerRadius = UDim.new(0, 8)}, r)
+    local st = Make("UIStroke", {Color = Theme.Stroke, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, r)
+    Make("TextLabel", {Size = UDim2.new(1, -85, 0, 15), Position = UDim2.new(0, 10, 0, (subTxt and subTxt ~= "") and 5 or 8), BackgroundTransparency = 1, Text = txt, TextColor3 = Color3.fromRGB(240, 244, 241), Font = Enum.Font.ArialBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, r)
+    if subTxt and subTxt ~= "" then
+        Make("TextLabel", {Size = UDim2.new(1, -85, 0, 12), Position = UDim2.new(0, 10, 0, 22), BackgroundTransparency = 1, Text = subTxt, TextColor3 = Color3.fromRGB(115, 125, 120), Font = Enum.Font.Arial, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, r)
+    end
+    local b = Make("TextButton", {Size = UDim2.new(0, 62, 0, 22), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Main, BackgroundTransparency = 0.15, Text = btnTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.ArialBold, TextSize = 11}, r)
+    Make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+    b.MouseButton1Click:Connect(function()
+        Tween:Create(b, TweenInfo.new(0.1), {BackgroundTransparency = 0}):Play()
+        task.delay(0.15, function() if b and b.Parent then Tween:Create(b, TweenInfo.new(0.15), {BackgroundTransparency = 0.15}):Play() end end)
+        cb()
+    end)
+    OnTheme(function() st.Color = Theme.Stroke b.BackgroundColor3 = Theme.Main end)
+    return r
+end
+
 Section(pPlayer, "Movement & Protection")
 Slider(pPlayer, "WalkSpeed", "Character movement speed", 16, 60, 16, false, function(v) return v .. "" end, function(v) State.WalkSpeed = v local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed = v end end)
 Slider(pPlayer, "JumpPower", "Character jump height", 50, 150, 50, false, function(v) return v .. "" end, function(v) State.JumpPower = v local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.UseJumpPower = true h.JumpPower = v end end)
