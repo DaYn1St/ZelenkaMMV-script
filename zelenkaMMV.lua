@@ -4,7 +4,7 @@ if CG:FindFirstChild("ZelenkaMMVGui") then CG.ZelenkaMMVGui:Destroy() end
 
 local State = {
     ESP = true, EspMurd = true, EspSheriff = true, EspInno = true, EspGun = true,
-    SilentAim = false, FOVVisible = false, FOVSize = 180,
+    SilentAim = true, FOVVisible = false, FOVSize = 250, GunWallCheck = false, AutoShootMurd = false,
     AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false,
     WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false, GlitchMaxSpeed = 75, GlitchAccel = 45,
     Stretch = false, StretchAmount = 0.75,
@@ -101,7 +101,18 @@ local function IsInFOV(target)
     return (center - Vector2.new(pos.X, pos.Y)).Magnitude <= State.FOVSize
 end
 
-local function ShootMurderer(autoEquip, checkFOV)
+local function CanSeePart(fromPos, part, ignoreList)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = ignoreList
+    local dir = part.Position - fromPos
+    local ok, hit = pcall(function() return workspace:Raycast(fromPos, dir, params) end)
+    if not ok or not hit then return true end
+    return hit.Instance:IsDescendantOf(part.Parent)
+end
+
+local LastMurdDir, LastMurdCheck = Vector3.zero, 0
+local function ShootMurderer(autoEquip, checkFOV, forceWallCheck)
     local c = LP.Character
     local hrp = c and c:FindFirstChild("HumanoidRootPart")
     if not c or not hrp then return end
@@ -118,21 +129,47 @@ local function ShootMurderer(autoEquip, checkFOV)
     if not gun or not m or not m.Character then return end
     if checkFOV and not IsInFOV(m) then return end
 
-    local torso = m.Character:FindFirstChild("UpperTorso") or m.Character:FindFirstChild("HumanoidRootPart")
     local hum = m.Character:FindFirstChildOfClass("Humanoid")
-    if not torso or not hum then return end
+    if not hum or hum.Health <= 0 then return end
 
     local rh = c:FindFirstChild("RightHand") or hrp
-    local dist = (torso.Position - rh.Position).Magnitude
+    local ignore = {c, m.Character}
+    local bodyOrder = {"UpperTorso", "Head", "LowerTorso", "HumanoidRootPart", "RightLowerLeg", "LeftLowerLeg"}
+    local aimPart = nil
+
+    for _, name in ipairs(bodyOrder) do
+        local p = m.Character:FindFirstChild(name)
+        if p and p:IsA("BasePart") and CanSeePart(rh.Position, p, {c}) then
+            aimPart = p
+            break
+        end
+    end
+
+    if (State.GunWallCheck or forceWallCheck) and not aimPart then return end
+    if not aimPart then
+        aimPart = m.Character:FindFirstChild("UpperTorso") or m.Character:FindFirstChild("HumanoidRootPart")
+    end
+    if not aimPart then return end
+
+    local dist = (aimPart.Position - rh.Position).Magnitude
     local distFactor = math.clamp(1.12 - (dist / 120), 0.65, 1.05)
     local pr = State.Prediction * distFactor
 
-    local vel = torso.AssemblyLinearVelocity
+    local vel = aimPart.AssemblyLinearVelocity
     local state = hum:GetState()
     local inAir = (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall or math.abs(vel.Y) > 4)
 
-    local horizScale = inAir and 0.65 or 0.75
-    local horizOffset = Vector3.new(vel.X * horizScale, 0, vel.Z * horizScale) * (pr / 15) + (hum.MoveDirection * (pr * (inAir and 0.85 or 1.0)))
+    local moveDir = hum.MoveDirection
+    local strafeMult = 1.0
+    if moveDir.Magnitude > 0.1 and LastMurdDir.Magnitude > 0.1 and (tick() - LastMurdCheck) < 0.25 then
+        if moveDir:Dot(LastMurdDir) < -0.35 then
+            strafeMult = 0.45
+        end
+    end
+    LastMurdDir, LastMurdCheck = moveDir, tick()
+
+    local horizScale = (inAir and 0.65 or 0.75) * strafeMult
+    local horizOffset = Vector3.new(vel.X * horizScale, 0, vel.Z * horizScale) * (pr / 15) + (moveDir * (pr * (inAir and 0.85 or 1.0) * strafeMult))
 
     local vertOffset = 0
     if inAir and math.abs(vel.Y) > 4 then
@@ -143,16 +180,16 @@ local function ShootMurderer(autoEquip, checkFOV)
         if vertOffset < 0 then
             local params = RaycastParams.new()
             params.FilterType = Enum.RaycastFilterType.Exclude
-            params.FilterDescendantsInstances = {m.Character, c}
-            local ok, hit = pcall(function() return workspace:Raycast(torso.Position, Vector3.new(0, vertOffset - 2.8, 0), params) end)
+            params.FilterDescendantsInstances = ignore
+            local ok, hit = pcall(function() return workspace:Raycast(aimPart.Position, Vector3.new(0, vertOffset - 2.8, 0), params) end)
             if ok and hit then
-                local maxDrop = -(torso.Position.Y - hit.Position.Y - 2.8)
+                local maxDrop = -(aimPart.Position.Y - hit.Position.Y - 2.8)
                 vertOffset = math.max(vertOffset, math.min(0, maxDrop))
             end
         end
     end
 
-    local targetPos = torso.Position + horizOffset + Vector3.new(0, vertOffset, 0)
+    local targetPos = aimPart.Position + horizOffset + Vector3.new(0, vertOffset, 0)
 
     local rem = gun:FindFirstChild("Shoot")
     if rem and rem:IsA("RemoteEvent") then
@@ -319,31 +356,37 @@ local function SetSky(id)
     s.SkyboxBk, s.SkyboxDn, s.SkyboxFt, s.SkyboxLf, s.SkyboxRt, s.SkyboxUp, s.StarCount = tex, tex, tex, tex, tex, tex, 0
     s.Parent = Lighting
 end
+local isTeleporting = false
 local function TeleportTo(mode)
+    if isTeleporting then return end
     local c = LP.Character
     local hrp = c and c:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
+    local hum = c and c:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return end
 
+    local targetCF = nil
     if mode == "Murderer" then
         local m = FindRole("Murderer")
         local thrp = m and m.Character and m.Character:FindFirstChild("HumanoidRootPart")
-        if thrp then hrp.CFrame = thrp.CFrame * CFrame.new(0, 0, 2.5) end
+        if thrp then targetCF = thrp.CFrame * CFrame.new(0, 0, 3.2) end
     elseif mode == "Sheriff" then
         local s = FindSheriffOrHero()
         local thrp = s and s.Character and s.Character:FindFirstChild("HumanoidRootPart")
-        if thrp then hrp.CFrame = thrp.CFrame * CFrame.new(0, 0, 2.5) end
+        if thrp then targetCF = thrp.CFrame * CFrame.new(0, 0, 3.2) end
     elseif mode == "Gun" then
         local gd = workspace:FindFirstChild("GunDrop", true)
         local pt = gd and (gd:IsA("BasePart") and gd or gd:FindFirstChildWhichIsA("BasePart", true))
-        if pt then hrp.CFrame = pt.CFrame + Vector3.new(0, 2.5, 0) end
+        if pt then targetCF = pt.CFrame + Vector3.new(0, 2.5, 0) end
     elseif mode == "Lobby" then
         local lobby = workspace:FindFirstChild("Lobby", true)
         local sp = lobby and lobby:FindFirstChildWhichIsA("SpawnLocation", true)
-        if sp then hrp.CFrame = sp.CFrame + Vector3.new(0, 3.5, 0) return end
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("SpawnLocation") and obj:GetFullName():lower():find("lobby") then
-                hrp.CFrame = obj.CFrame + Vector3.new(0, 3.5, 0)
-                return
+        if sp then targetCF = sp.CFrame + Vector3.new(0, 3.5, 0) end
+        if not targetCF then
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("SpawnLocation") and obj:GetFullName():lower():find("lobby") then
+                    targetCF = obj.CFrame + Vector3.new(0, 3.5, 0)
+                    break
+                end
             end
         end
     elseif mode == "Map" then
@@ -356,11 +399,30 @@ local function TeleportTo(mode)
             end
         end
         if #spawns > 0 then
-            local pick = spawns[math.random(1, #spawns)]
-            hrp.CFrame = pick.CFrame + Vector3.new(0, 3.5, 0)
+            targetCF = spawns[math.random(1, #spawns)].CFrame + Vector3.new(0, 3.5, 0)
         end
     end
+
+    if not targetCF then return end
+    isTeleporting = true
+
+    local wasAnchored = hrp.Anchored
+    hrp.Anchored = true
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+    hrp.CFrame = targetCF
+
+    task.delay(0.08, function()
+        if hrp and hrp.Parent then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+            hrp.Anchored = wasAnchored
+        end
+        isTeleporting = false
+    end)
 end
+
 local TrackedBeams, BeamConn = {}, nil
 local BeamFolder = workspace:FindFirstChild("ZelenkaBeamHits") or Instance.new("Folder", workspace)
 BeamFolder.Name = "ZelenkaBeamHits"
@@ -694,7 +756,7 @@ MakeDraggable(splash, splash)
 
 Make("ImageLabel", {Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 22, 0, 14), BackgroundTransparency = 1, Image = ImgId("117779127559874"), ZIndex = 71}, splash)
 local splashTitle = Make("TextLabel", {Size = UDim2.new(1, -68, 0, 28), Position = UDim2.new(0, 62, 0, 16), BackgroundTransparency = 1, Text = "Zelenka MMV & MM2", TextColor3 = Theme.Bright, Font = Enum.Font.GothamBlack, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71}, splash)
-Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.4 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
+Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.5 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
 
 local startBtn = Make("TextButton", {Size = UDim2.new(0, 108, 0, 32), Position = UDim2.new(1, -16, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Theme.Main, Text = "Start  →", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 71}, splash)
 Make("UICorner", {CornerRadius = UDim.new(0, 9)}, startBtn)
@@ -710,7 +772,7 @@ startBtn.MouseButton1Click:Connect(function()
 end)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.4", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.5", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide)
@@ -1077,6 +1139,8 @@ Toggle(pEsp, "Show Dropped Gun", "Highlight dropped gun on the map", true, funct
 
 Section(pSheriff, "Gun Silent Aim")
 Toggle(pSheriff, "Silent Aim Enabled", "Murderer predictive aim on click/tap", false, function(v) State.SilentAim = v end)
+Toggle(pSheriff, "Wall Check (Gun)", "Don't waste shots through solid walls", false, function(v) State.GunWallCheck = v end)
+Toggle(pSheriff, "Auto Shoot Murderer", "Automatically shoot visible Murderer in FOV", false, function(v) State.AutoShootMurd = v end)
 Toggle(pSheriff, "FOV Visible", "FOV ring on screen — only targets inside FOV", false, function(v) State.FOVVisible = v end)
 Slider(pSheriff, "FOV Size", "Ring radius (px)", 30, 500, State.FOVSize, false, function(v) return v .. "px" end, function(v) State.FOVSize = v end)
 Toggle(pSheriff, "Auto Ping Sync", "Automatically match prediction to your ping", true, function(v) State.AutoPing = v end)
@@ -1301,6 +1365,12 @@ Run.Heartbeat:Connect(function()
             end
         end
     end
+    if State.AutoShootMurd and c and (c:FindFirstChild("Gun") or c:FindFirstChild("Revolver")) then
+        if not _G._zLastAutoGun or tick() - _G._zLastAutoGun > 0.35 then
+            _G._zLastAutoGun = tick()
+            ShootMurderer(false, true, true)
+        end
+    end
 end)
 
 local hadGunDrop, hadMurderer = false, false
@@ -1311,7 +1381,7 @@ task.spawn(function()
         if gd and not hadGunDrop then hadGunDrop = true Notify("ZelenkaMMV", "Gun dropped on the map!") elseif not gd then hadGunDrop = false end
         if State.AutoGrab and gd then GrabGun() end
         local m = FindRole("Murderer")
-        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "lol ez") end
+        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "смехуятина 67") end
         task.wait(0.35)
     end
 end)
