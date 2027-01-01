@@ -5,7 +5,8 @@ if CG:FindFirstChild("ZelenkaMMVGui") then CG.ZelenkaMMVGui:Destroy() end
 local State = {
     ESP = true, EspMurd = true, EspSheriff = true, EspInno = true, EspGun = true,
     SilentAim = true, FOVVisible = false, FOVSize = 250, GunWallCheck = false, AutoShootMurd = false,
-    AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false,
+    AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false, GoldBombJump = false, BombJump = false,
+ 
     WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false, GlitchMaxSpeed = 75, GlitchAccel = 45,
     Stretch = false, StretchAmount = 0.75,
     ShootSpin = 65, MenuScale = 1.0, NotifScale = 1.0, PillScale = 1.0,
@@ -312,84 +313,204 @@ local function Fling(target)
     local c = LP.Character
     local hrp = c and c:FindFirstChild("HumanoidRootPart")
     local hum = c and c:FindFirstChildOfClass("Humanoid")
-    local thrp = target.Character:FindFirstChild("HumanoidRootPart") or target.Character:FindFirstChild("UpperTorso")
-    local thum = target.Character:FindFirstChildOfClass("Humanoid")
-    if not hrp or not hum or not thrp or not thum or thum.Health <= 0 then return end
+    local tChar = target.Character
+    local thrp = tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("UpperTorso")
+    local thum = tChar:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health <= 0 or not thrp or not thum or thum.Health <= 0 then return end
 
     isFlinging = true
     local cam = workspace.CurrentCamera
-    local oldSubject = cam.CameraSubject
+    local oldSubject = cam and cam.CameraSubject
     local oldCF = hrp.CFrame
     local oldAnti = State.AntiFling
+    local oldFpdh = workspace.FallenPartsDestroyHeight
+    local oldSeated = true
+    pcall(function() oldSeated = hum:GetStateEnabled(Enum.HumanoidStateType.Seated) end)
+
     State.AntiFling = false
+    pcall(function() workspace.FallenPartsDestroyHeight = 0 / 0 end)
+    pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false) end)
+    if cam then cam.CameraSubject = thum end
 
-    cam.CameraSubject = thum
-
-    local bav = Instance.new("BodyAngularVelocity")
-    bav.AngularVelocity = Vector3.new(0, 99999, 0)
-    bav.MaxTorque = Vector3.new(0, math.huge, 0)
-    bav.P = math.huge
-    bav.Parent = hrp
-
-    local bv = Instance.new("BodyVelocity")
-    bv.Velocity = Vector3.new(0, 0, 0)
-    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-    bv.P = math.huge
-    bv.Parent = hrp
-
-    local startTime = tick()
-    local step = 0
-    local conn
-
-    conn = Run.Heartbeat:Connect(function()
-        step = step + 1
-        local valid = c and c.Parent and hrp and hrp.Parent and target.Character and thrp and thrp.Parent and thum and thum.Health > 0
-        local flung = valid and (thrp.AssemblyLinearVelocity.Magnitude > 95 or (thrp.Position - oldCF.Position).Magnitude > 180)
-
-        if not valid or flung or (tick() - startTime > 1.8) then
-            conn:Disconnect()
-            if bav and bav.Parent then bav:Destroy() end
-            if bv and bv.Parent then bv:Destroy() end
-
-            for _, part in ipairs(c:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = true end
+    local tParts = {}
+    for _, part in ipairs(tChar:GetDescendants()) do
+        if part:IsA("BasePart") then
+            table.insert(tParts, {part, part.CanCollide})
+        end
+    end
+    local function disableTargetCollision()
+        for _, entry in ipairs(tParts) do
+            if entry[1].Parent and entry[1].CanCollide then
+                entry[1].CanCollide = false
             end
+        end
+    end
+    disableTargetCollision()
 
-            if hrp and hrp.Parent then
-                hrp.AssemblyLinearVelocity = Vector3.zero
-                hrp.AssemblyAngularVelocity = Vector3.zero
-                hrp.CFrame = oldCF
-            end
+    local startY = thrp.Position.Y
+    local duration = 0.85
+    local vel0 = thrp.AssemblyLinearVelocity
+    if thum.MoveDirection.Magnitude * thum.WalkSpeed > 2 or Vector3.new(vel0.X, 0, vel0.Z).Magnitude > 3 then
+        duration = 1.25
+    end
 
-            if cam then
-                local myHum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-                cam.CameraSubject = myHum or oldSubject
-            end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {c, tChar}
+    pcall(function() params.RespectCanCollide = true end)
 
-            task.delay(0.15, function()
-                State.AntiFling = oldAnti
-                isFlinging = false
-            end)
+    local downward = 120000
+    local spin = 60000
+    local speeds = {1.4, 0.5, 2.3, 0.9}
+    local offsets = {0, 0.3, 0.55, 0.8}
+    local started = os.clock()
+    local frames = 0
+    local done = false
+    local lastTarget = thrp.Position
+    local filtered, filteredAt, predicted, predictedAt = nil, nil, nil, nil
+
+    local steppedConn, hbConn
+    local function cleanup()
+        if done then return end
+        done = true
+        if steppedConn then steppedConn:Disconnect() end
+        if hbConn then hbConn:Disconnect() end
+
+        for _, entry in ipairs(tParts) do
+            if entry[1].Parent then entry[1].CanCollide = entry[2] end
+        end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = true end
+        end
+
+        pcall(function() workspace.FallenPartsDestroyHeight = oldFpdh end)
+        pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Seated, oldSeated) end)
+
+        if hrp and hrp.Parent then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+            hrp.CFrame = oldCF
+        end
+        if hum and hum.Parent then
+            hum.PlatformStand = false
+            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+        if cam then
+            local myHum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            cam.CameraSubject = myHum or oldSubject
+        end
+
+        task.delay(0.15, function()
+            State.AntiFling = oldAnti
+            isFlinging = false
+        end)
+    end
+
+    steppedConn = Run.Stepped:Connect(function()
+        if done then return end
+        if hrp and hrp.Parent then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end
+        disableTargetCollision()
+    end)
+
+    hbConn = Run.Heartbeat:Connect(function()
+        if done then return end
+        frames = frames + 1
+        if not tChar.Parent or not thrp.Parent or thum.Health <= 0 or not hrp.Parent or hum.Health <= 0 then
+            cleanup()
             return
         end
 
-        for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") then part.CanCollide = false end
+        local pos = thrp.Position
+        local actualVel = thrp.AssemblyLinearVelocity
+        local now = os.clock()
+
+        if (pos - lastTarget).Magnitude > 60 then
+            if pos.Y < startY - 25 or (pos - lastTarget).Magnitude > 300 then
+                cleanup()
+                return
+            end
+        end
+        lastTarget = pos
+
+        if pos.Y < startY - 25 or actualVel.Y < -250 or (now - started > duration) then
+            cleanup()
+            return
         end
 
-        local aimPart = target.Character:FindFirstChild("UpperTorso") or thrp
-        local vel = aimPart.AssemblyLinearVelocity
-        local flatVel = Vector3.new(vel.X, 0, vel.Z)
-        local moveDir = (flatVel.Magnitude > 1) and flatVel.Unit or ((thum.MoveDirection.Magnitude > 0.1) and thum.MoveDirection.Unit or aimPart.CFrame.LookVector)
-        local reachDist = (flatVel.Magnitude > 1) and (1 + ((step % 4) * 3.0)) or 0
+        local horiz = Vector3.new(actualVel.X, 0, actualVel.Z)
+        local dir, spd = thum.MoveDirection, thum.WalkSpeed
+        local movement = horiz
+        if dir and dir.Magnitude > 0.1 then
+            local desired = Vector3.new(dir.X, 0, dir.Z).Unit * math.clamp(spd or 16, 0, 60)
+            movement = (horiz.Magnitude > 40) and horiz or desired:Lerp(horiz, 0.25)
+        end
 
-        local angle = step * 1.4
-        local spiral = Vector3.new(math.cos(angle) * 0.45, 0, math.sin(angle) * 0.45)
-        local topOffset = math.clamp(aimPart.Size.Y * 0.4, 0.25, 0.95)
+        local movingNow = movement.Magnitude > 2
+        local targetPos, height = pos, nil
 
-        local hitPos = aimPart.Position + (moveDir * reachDist) + spiral + Vector3.new(0, topOffset, 0)
-        hrp.CFrame = CFrame.new(hitPos) * CFrame.Angles(math.rad(25), math.rad((step * 85) % 360), 0)
-        hrp.AssemblyAngularVelocity = Vector3.new(0, 99999, 0)
+        if movingNow then
+            if filtered and filteredAt then
+                local limit = 30 * math.clamp(now - filteredAt, 1 / 240, 0.05)
+                local delta = Vector3.new(pos.X - filtered.X, 0, pos.Z - filtered.Z)
+                if delta.Magnitude > limit then delta = delta.Unit * limit end
+                filtered = Vector3.new(filtered.X + delta.X, pos.Y, filtered.Z + delta.Z)
+            end
+            if not filtered then filtered = pos end
+
+            local cycle = frames % 8
+            local mult = offsets[(cycle % 4) + 1]
+            local delta = movement * mult
+            if delta.Magnitude > 25 then delta = delta.Unit * 25 end
+            if delta.Magnitude > 0.1 then
+                local hit = workspace:Raycast(filtered, delta, params)
+                if hit then delta = delta.Unit * math.max(0, hit.Distance - 1.5) end
+            end
+            targetPos = filtered + delta
+            height = (cycle < 4) and 1.4 or -0.6
+        else
+            height = speeds[(frames % #speeds) + 1]
+        end
+
+        hum.PlatformStand = true
+        local finalPos = Vector3.new(targetPos.X, math.max(targetPos.Y, startY - 3) + height, targetPos.Z)
+        if predicted and predictedAt and not movingNow then
+            local limit = 20 * math.clamp(now - predictedAt, 1 / 240, 0.05)
+            local delta = Vector3.new(finalPos.X - predicted.X, 0, finalPos.Z - predicted.Z)
+            if delta.Magnitude > limit then
+                local reduced = predicted + delta.Unit * limit
+                finalPos = Vector3.new(reduced.X, finalPos.Y, reduced.Z)
+            end
+        end
+
+        local grounded = workspace:Raycast(finalPos, Vector3.new(0, -15, 0), params) ~= nil
+        if not grounded then
+            local fallback = Vector3.new(lastTarget.X, math.max(lastTarget.Y, startY - 3) + height, lastTarget.Z)
+            if workspace:Raycast(fallback, Vector3.new(0, -15, 0), params) ~= nil then
+                finalPos, grounded = fallback, true
+            end
+        end
+
+        if movingNow then
+            local mDir = movement.Unit
+            hrp.CFrame = CFrame.lookAt(finalPos, finalPos + Vector3.new(-mDir.Z, 0, mDir.X))
+        else
+            hrp.CFrame = CFrame.new(finalPos)
+        end
+
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        if grounded and movingNow then
+            hrp.AssemblyLinearVelocity = Vector3.new(movement.X, -downward, movement.Z)
+            hrp.AssemblyAngularVelocity = Vector3.new(spin, spin, spin)
+        elseif grounded and not movingNow then
+            hrp.AssemblyLinearVelocity = Vector3.new(0, -downward, 0)
+        else
+            hrp.AssemblyLinearVelocity = Vector3.zero
+        end
+
+        predicted, predictedAt, filteredAt = finalPos, now, now
     end)
 end
 
@@ -811,7 +932,7 @@ MakeDraggable(splash, splash)
 
 Make("ImageLabel", {Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 22, 0, 14), BackgroundTransparency = 1, Image = ImgId("117779127559874"), ZIndex = 71}, splash)
 local splashTitle = Make("TextLabel", {Size = UDim2.new(1, -68, 0, 28), Position = UDim2.new(0, 62, 0, 16), BackgroundTransparency = 1, Text = "Zelenka MMV & MM2", TextColor3 = Theme.Bright, Font = Enum.Font.GothamBlack, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71}, splash)
-Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.5 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
+Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.6 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
 
 local startBtn = Make("TextButton", {Size = UDim2.new(0, 108, 0, 32), Position = UDim2.new(1, -16, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Theme.Main, Text = "Start  →", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 71}, splash)
 Make("UICorner", {CornerRadius = UDim.new(0, 9)}, startBtn)
@@ -827,7 +948,7 @@ startBtn.MouseButton1Click:Connect(function()
 end)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.5", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.6", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide)
@@ -1137,6 +1258,9 @@ Toggle(pPlayer, "Auto Grab Gun", "Automatically grab dropped gun", false, functi
 BtnRow(pPlayer, "Grab Gun Now", "Teleport dropped gun to you [G]", "Grab", function() GrabGun() end)
 BtnRow(pPlayer, "Fling Murderer", "Launch murderer off the map", "Fling", function() local m = FindRole("Murderer") if m then task.spawn(Fling, m) end end)
 BtnRow(pPlayer, "Fling Sheriff", "Launch sheriff or hero off the map", "Fling", function() local s = FindSheriffOrHero() if s then task.spawn(Fling, s) end end)
+Section(pPlayer, "Bomb Jump")
+Toggle(pPlayer, "Auto Gold Bomb Jump", "Auto double jump in mid-air using GoldBomb", false, function(v) State.GoldBombJump = v end)
+Toggle(pPlayer, "Auto Bomb Jump", "Auto double jump in mid-air using FakeBomb", false, function(v) State.BombJump = v end)
 Section(pTeleport, "Map & Lobby")
 BtnRow(pTeleport, "TP to Map", "Teleport directly onto the active map", "TP", function() TeleportTo("Map") end)
 BtnRow(pTeleport, "TP to Lobby", "Return back to the lobby safely", "TP", function() TeleportTo("Lobby") end)
@@ -1276,6 +1400,59 @@ local knifeMarker = Make("BillboardGui", {Name = "ZelenkaKnifeTarget", Size = UD
 local kmLabel = Make("TextLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Color3.fromRGB(255, 110, 65), TextStrokeTransparency = 0.3, Text = "TARGET"}, knifeMarker)
 
 local CachedKnifePoint = nil
+local function CanUseBombTool(name)
+    local n = tostring(name):lower()
+    if n:find("gold") ~= nil and n:find("bomb") ~= nil then
+        return State.GoldBombJump
+    end
+    if n:find("bomb") ~= nil or n:find("trap") ~= nil then
+        return State.BombJump
+    end
+    return false
+end
+
+local lastBombBoost = 0
+local hookedTools = setmetatable({}, {__mode = "k"})
+
+local function HookBombTool(tool)
+    if not tool or not tool:IsA("Tool") or hookedTools[tool] then return end
+    hookedTools[tool] = true
+
+    tool.Activated:Connect(function()
+        if tick() - lastBombBoost < 0.45 then return end
+        if not CanUseBombTool(tool.Name) then return end
+
+        local c = LP.Character
+        local hrp = c and c:FindFirstChild("HumanoidRootPart")
+        local hum = c and c:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        local st = hum:GetState()
+        if st ~= Enum.HumanoidStateType.Freefall and st ~= Enum.HumanoidStateType.Jumping then return end
+
+        lastBombBoost = tick()
+        hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
+        local vel = hrp.AssemblyLinearVelocity
+        hrp.AssemblyLinearVelocity = Vector3.new(vel.X, math.max(55, 55 - vel.Y * 0.3), vel.Z)
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+
+        task.delay(0.15, function()
+            if hum and hum.Parent then
+                hum:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+            end
+        end)
+    end)
+end
+
+local function WatchCharacter(char)
+    if not char then return end
+    for _, item in ipairs(char:GetChildren()) do HookBombTool(item) end
+    char.ChildAdded:Connect(HookBombTool)
+end
+
+if LP.Character then WatchCharacter(LP.Character) end
+LP.CharacterAdded:Connect(WatchCharacter)
+
 task.spawn(function()
     while gui and gui.Parent do
         local c = LP.Character
