@@ -1103,21 +1103,20 @@ local function FloatBtn(k, txt, iconId, pos, sz, defCol, cb)
 end
 local function BtnRow(p, txt, subTxt, btnTxt, cb)
     local h = (subTxt and subTxt ~= "") and 40 or 32
-    local r = Make("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.2}, p)
+    local r = Make("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.25}, p)
     Make("UICorner", {CornerRadius = UDim.new(0, 8)}, r)
-    local st = Make("UIStroke", {Color = Theme.Stroke, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, r)
-    Make("TextLabel", {Size = UDim2.new(1, -85, 0, 15), Position = UDim2.new(0, 10, 0, (subTxt and subTxt ~= "") and 5 or 8), BackgroundTransparency = 1, Text = txt, TextColor3 = Color3.fromRGB(240, 244, 241), Font = Enum.Font.ArialBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, r)
+    Make("TextLabel", {Size = UDim2.new(1, -95, 0, 15), Position = UDim2.new(0, 10, 0, (subTxt and subTxt ~= "") and 5 or 8), BackgroundTransparency = 1, Text = txt, TextColor3 = Color3.fromRGB(240, 244, 241), Font = Enum.Font.ArialBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, r)
     if subTxt and subTxt ~= "" then
-        Make("TextLabel", {Size = UDim2.new(1, -85, 0, 12), Position = UDim2.new(0, 10, 0, 22), BackgroundTransparency = 1, Text = subTxt, TextColor3 = Color3.fromRGB(115, 125, 120), Font = Enum.Font.Arial, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, r)
+        Make("TextLabel", {Size = UDim2.new(1, -95, 0, 12), Position = UDim2.new(0, 10, 0, 22), BackgroundTransparency = 1, Text = subTxt, TextColor3 = Color3.fromRGB(115, 125, 120), Font = Enum.Font.Arial, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, r)
     end
-    local b = Make("TextButton", {Size = UDim2.new(0, 62, 0, 22), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Main, BackgroundTransparency = 0.15, Text = btnTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.ArialBold, TextSize = 11}, r)
+    local b = Make("TextButton", {Size = UDim2.new(0, 80, 0, 22), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Main, BackgroundTransparency = 0.15, Text = btnTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.ArialBold, TextSize = 11}, r)
     Make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
     b.MouseButton1Click:Connect(function()
         Tween:Create(b, TweenInfo.new(0.1), {BackgroundTransparency = 0}):Play()
         task.delay(0.15, function() if b and b.Parent then Tween:Create(b, TweenInfo.new(0.15), {BackgroundTransparency = 0.15}):Play() end end)
-        cb()
+        cb(b)
     end)
-    OnTheme(function() st.Color = Theme.Stroke b.BackgroundColor3 = Theme.Main end)
+    OnTheme(function() b.BackgroundColor3 = Theme.Main end)
     return r
 end
 
