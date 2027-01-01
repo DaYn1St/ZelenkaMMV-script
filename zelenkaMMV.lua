@@ -6,7 +6,7 @@ local State = {
     ESP = true, EspMurd = true, EspSheriff = true, EspInno = true, EspGun = true,
     SilentAim = false, FOVVisible = false, FOVSize = 180,
     AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false,
-    WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false,
+    WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false, GlitchMaxSpeed = 75, GlitchAccel = 45,
     Stretch = false, StretchAmount = 0.75,
     ShootSpin = 65, MenuScale = 1.0, NotifScale = 1.0, PillScale = 1.0,
     KnifeOn = false, KnifeMode = "Smart", KnifeFOV = 360, KnifeMaxDist = 250,
@@ -993,6 +993,8 @@ Section(pPlayer, "Movement & Protection")
 Slider(pPlayer, "WalkSpeed", "Character movement speed", 16, 60, 16, false, function(v) return v .. "" end, function(v) State.WalkSpeed = v local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed = v end end)
 Slider(pPlayer, "JumpPower", "Character jump height", 50, 150, 50, false, function(v) return v .. "" end, function(v) State.JumpPower = v local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") if h then h.UseJumpPower = true h.JumpPower = v end end)
 Toggle(pPlayer, "Speed Glitch (Jump)", "Boost speed while jumping", false, function(v) State.SpeedGlitch = v end)
+Slider(pPlayer, "Glitch Max Speed", "Max WalkSpeed in a single jump", 20, 1000, State.GlitchMaxSpeed, false, function(v) return v .. " WS" end, function(v) State.GlitchMaxSpeed = v end)
+Slider(pPlayer, "Air Speed Gain", "WalkSpeed gained per second in air", 5, 350, State.GlitchAccel, false, function(v) return "+" .. v .. " WS/s" end, function(v) State.GlitchAccel = v end)
 Toggle(pPlayer, "Anti-Fling", "Block exploiters from flinging you off map", false, function(v) State.AntiFling = v end)
 Section(pPlayer, "Gun Pickup & Actions")
 Toggle(pPlayer, "Auto Grab Gun", "Automatically grab dropped gun", false, function(v) State.AutoGrab = v end)
@@ -1241,22 +1243,42 @@ local function Watch(c)
 end
 if LP.Character then Watch(LP.Character) end
 LP.CharacterAdded:Connect(Watch)
-
 UIS.InputBegan:Connect(function(i, gp)
     if not gp and gui and gui.Parent then
         if i.KeyCode == Enum.KeyCode.G then
             GrabGun()
         elseif i.KeyCode == Enum.KeyCode.RightShift then
             if not splash or not splash.Parent then ToggleMinimize(main.Visible) end
+            end
         end
-    end
-end)
+    end)
 
 
+local curAirSpeed = nil
 Run.RenderStepped:Connect(function(dt)
     if not gui or not gui.Parent then return end
-    if State.Stretch then local cam = workspace.CurrentCamera cam.CFrame = cam.CFrame * CFrame.new(0, 0, 0, 1, 0, 0, 0, State.StretchAmount, 0, 0, 0, 1) end
-    if ShootIconObj and ShootIconObj.Parent then ShootIconObj.Rotation = (State.ShootSpin > 0) and ((ShootIconObj.Rotation + State.ShootSpin * dt) % 360) or 0 end
+    if State.Stretch then
+        local cam = workspace.CurrentCamera
+        cam.CFrame = cam.CFrame * CFrame.new(0, 0, 0, 1, 0, 0, 0, State.StretchAmount, 0, 0, 0, 1)
+    end
+    if ShootIconObj and ShootIconObj.Parent then
+        ShootIconObj.Rotation = (State.ShootSpin > 0) and ((ShootIconObj.Rotation + State.ShootSpin * dt) % 360) or 0
+    end
+    local c = LP.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    if h and State.SpeedGlitch then
+        local st = h:GetState()
+        local inAir = (st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall)
+        if inAir and h.MoveDirection.Magnitude > 0.05 then
+            curAirSpeed = math.min((curAirSpeed or State.WalkSpeed) + (State.GlitchAccel * dt), State.GlitchMaxSpeed)
+            h.WalkSpeed = curAirSpeed
+        else
+            curAirSpeed = nil
+            h.WalkSpeed = State.WalkSpeed
+        end
+    else
+        curAirSpeed = nil
+    end
 end)
 
 Run.Heartbeat:Connect(function()
@@ -1264,15 +1286,18 @@ Run.Heartbeat:Connect(function()
     fovRing.Visible = State.FOVVisible
     if State.FOVVisible then fovRing.Size = UDim2.new(0, State.FOVSize * 2, 0, State.FOVSize * 2) end
     local c = LP.Character
-    local h, hrp = c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart")
-    if h and State.SpeedGlitch then local st = h:GetState() h.WalkSpeed = (st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall) and 32 or State.WalkSpeed end
+    local hrp = c and c:FindFirstChild("HumanoidRootPart")
     if State.AntiFling and hrp then
         if hrp.AssemblyLinearVelocity.Magnitude > 140 then hrp.AssemblyLinearVelocity = Vector3.zero end
         if hrp.AssemblyAngularVelocity.Magnitude > 80 then hrp.AssemblyAngularVelocity = Vector3.zero end
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LP and p.Character then
                 local thrp = p.Character:FindFirstChild("HumanoidRootPart")
-                if thrp and thrp.AssemblyAngularVelocity.Magnitude > 50 then for _, part in ipairs(p.Character:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end
+                if thrp and thrp.AssemblyAngularVelocity.Magnitude > 50 then
+                    for _, part in ipairs(p.Character:GetDescendants()) do
+                        if part:IsA("BasePart") then part.CanCollide = false end
+                    end
+                end
             end
         end
     end
@@ -1286,7 +1311,7 @@ task.spawn(function()
         if gd and not hadGunDrop then hadGunDrop = true Notify("ZelenkaMMV", "Gun dropped on the map!") elseif not gd then hadGunDrop = false end
         if State.AutoGrab and gd then GrabGun() end
         local m = FindRole("Murderer")
-        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "смехуятина 67") end
+        if m then hadMurderer = true elseif hadMurderer then hadMurderer = false Notify("ZelenkaMMV", "lol ez") end
         task.wait(0.35)
     end
 end)
