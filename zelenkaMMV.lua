@@ -377,13 +377,18 @@ local function Fling(target)
             if part:IsA("BasePart") then part.CanCollide = false end
         end
 
-        local vel = thrp.AssemblyLinearVelocity
+        local aimPart = target.Character:FindFirstChild("UpperTorso") or thrp
+        local vel = aimPart.AssemblyLinearVelocity
         local flatVel = Vector3.new(vel.X, 0, vel.Z)
-        local moveDir = (flatVel.Magnitude > 1) and flatVel.Unit or ((thum.MoveDirection.Magnitude > 0.1) and thum.MoveDirection.Unit or thrp.CFrame.LookVector)
+        local moveDir = (flatVel.Magnitude > 1) and flatVel.Unit or ((thum.MoveDirection.Magnitude > 0.1) and thum.MoveDirection.Unit or aimPart.CFrame.LookVector)
         local reachDist = (flatVel.Magnitude > 1) and (1 + ((step % 4) * 3.0)) or 0
 
-        local hitPos = thrp.Position + (moveDir * reachDist) + Vector3.new(0, 1.0, 0)
-        hrp.CFrame = CFrame.new(hitPos) * CFrame.Angles(math.rad(90), math.rad((step * 85) % 360), 0)
+        local angle = step * 1.4
+        local spiral = Vector3.new(math.cos(angle) * 0.45, 0, math.sin(angle) * 0.45)
+        local topOffset = math.clamp(aimPart.Size.Y * 0.4, 0.25, 0.95)
+
+        local hitPos = aimPart.Position + (moveDir * reachDist) + spiral + Vector3.new(0, topOffset, 0)
+        hrp.CFrame = CFrame.new(hitPos) * CFrame.Angles(math.rad(25), math.rad((step * 85) % 360), 0)
         hrp.AssemblyAngularVelocity = Vector3.new(0, 99999, 0)
     end)
 end
