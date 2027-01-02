@@ -8,6 +8,7 @@ local State = {
     AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false, GoldBombJump = false, BombJump = false,
     WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false, GlitchMaxSpeed = 75, GlitchAccel = 45,
     Stretch = false, StretchAmount = 0.75,
+    
     ShootSpin = 65, MenuScale = 1.0, NotifScale = 1.0, PillScale = 1.0,
     KnifeOn = false, KnifeMode = "Smart", KnifeFOV = 360, KnifeMaxDist = 250,
     KnifeWall = true, KnifePredict = true, KnifeLead = 100, KnifeSticky = true,
