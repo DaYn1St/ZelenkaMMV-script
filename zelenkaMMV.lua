@@ -6,14 +6,14 @@ local State = {
     ESP = true, EspMurd = true, EspSheriff = true, EspInno = true, EspGun = true,
     SilentAim = true, FOVVisible = false, FOVSize = 250, GunWallCheck = false, AutoShootMurd = false,
     AutoPing = true, Prediction = 3.0, AutoGrab = false, AntiFling = false, GoldBombJump = false, BombJump = false,
- 
     WalkSpeed = 16, JumpPower = 50, SpeedGlitch = false, GlitchMaxSpeed = 75, GlitchAccel = 45,
     Stretch = false, StretchAmount = 0.75,
     ShootSpin = 65, MenuScale = 1.0, NotifScale = 1.0, PillScale = 1.0,
     KnifeOn = false, KnifeMode = "Smart", KnifeFOV = 360, KnifeMaxDist = 250,
     KnifeWall = true, KnifePredict = true, KnifeLead = 100, KnifeSticky = true,
     KnifeShow = true, KnifeAuto = false, KnifeAutoRange = 70,
-    BeamChanger = false, BeamColor = Color3.fromRGB(25, 210, 95), BeamWidth = 1.0,
+    BeamChanger = false, BeamColor = Color3.fromRGB(25, 210, 95), BeamWidth = 1.0, Shaders = false,
+    ShaderSat = 0.25, ShaderContrast = 0.15, ShaderBright = 0.03, ShaderBloom = 0.45, TimeChanger = false, ClockTime = 14,
     BeamVFX = false, BeamPreset = "None",
     DualKnife = false, DualGun = false,
     CustomShoot = false, ShootPreset = "None", OldEquip = false, NoReload = false
@@ -909,7 +909,7 @@ local openBtn = Make("TextButton", {Size = UDim2.new(1, -50, 1, 0), Position = U
 Make("ImageLabel", {Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(0, 4, 0.5, -11), BackgroundTransparency = 1, Image = ImgId("93256213379899"), ZIndex = 41}, openBtn)
 Make("TextLabel", {Size = UDim2.new(1, -32, 1, 0), Position = UDim2.new(0, 30, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41}, openBtn)
 
-local main = Make("Frame", {Size = UDim2.new(0, 490, 0, 315), Position = UDim2.new(0.5, -245, 0.5, -157), BackgroundColor3 = Color3.fromRGB(8, 10, 9), BackgroundTransparency = 0.18, Visible = false, Active = true}, gui)
+local main = Make("Frame", {Size = UDim2.new(0, 490, 0, 355), Position = UDim2.new(0.5, -245, 0.5, -177), BackgroundColor3 = Color3.fromRGB(8, 10, 9), BackgroundTransparency = 0.18, Visible = false, Active = true}, gui)
 local mainScaleObj = Make("UIScale", {Scale = 0.85}, main)
 Make("UICorner", {CornerRadius = UDim.new(0, 16)}, main)
 local mainStroke = Make("UIStroke", {Color = Theme.Stroke, Thickness = 2, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, main)
@@ -932,7 +932,7 @@ MakeDraggable(splash, splash)
 
 Make("ImageLabel", {Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 22, 0, 14), BackgroundTransparency = 1, Image = ImgId("117779127559874"), ZIndex = 71}, splash)
 local splashTitle = Make("TextLabel", {Size = UDim2.new(1, -68, 0, 28), Position = UDim2.new(0, 62, 0, 16), BackgroundTransparency = 1, Text = "Zelenka MMV & MM2", TextColor3 = Theme.Bright, Font = Enum.Font.GothamBlack, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71}, splash)
-Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.6 successfully loaded!\nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
+Make("TextLabel", {Size = UDim2.new(1, -44, 0, 52), Position = UDim2.new(0, 24, 0, 52), BackgroundTransparency = 1, Text = "v2.7 successfully loaded! \nGun & Knife Silent Aim + Visuals ready.\nPress Start to open the control menu.", TextColor3 = Color3.fromRGB(215, 225, 218), Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 71}, splash)
 
 local startBtn = Make("TextButton", {Size = UDim2.new(0, 108, 0, 32), Position = UDim2.new(1, -16, 1, -14), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Theme.Main, Text = "Start  →", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 71}, splash)
 Make("UICorner", {CornerRadius = UDim.new(0, 9)}, startBtn)
@@ -948,7 +948,7 @@ startBtn.MouseButton1Click:Connect(function()
 end)
 
 local titleLbl = Make("TextLabel", {Size = UDim2.new(0, 150, 0, 42), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = "ZelenkaMMV", TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, main)
-Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.6", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
+Make("TextLabel", {Size = UDim2.new(0, 60, 0, 42), Position = UDim2.new(0, 146, 0, 2), BackgroundTransparency = 1, Text = "v2.7", TextColor3 = Color3.fromRGB(150, 165, 155), Font = Enum.Font.Arial, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, main)
 local divLine = Make("Frame", {Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.6, BorderSizePixel = 0}, main)
 
 local function ToggleMinimize(hide)
@@ -1041,6 +1041,7 @@ local pSheriff = Tab("SA: Sheriff", 5, true)
 local pMurder = Tab("SA: Murder", 6, false)
 local pMobile = Tab("Mobile", 7, false)
 local pSettings = Tab("Settings", 8, false)
+local pConfigs = Tab("Configs", 9, false)
 local function Section(p, txt)
     local f = Make("Frame", {Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1}, p)
     local l1 = Make("Frame", {Size = UDim2.new(0, 10, 0, 1), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.5, BorderSizePixel = 0}, f)
@@ -1049,6 +1050,8 @@ local function Section(p, txt)
     task.defer(function() local w = l.AbsoluteSize.X line.Position = UDim2.new(0, 20 + w, 0.5, 0) line.Size = UDim2.new(1, -(22 + w), 0, 1) end)
     OnTheme(function() l1.BackgroundColor3, l.TextColor3, line.BackgroundColor3 = Theme.Stroke, Theme.Main, Theme.Stroke end)
 end
+
+local UIControls = {}
 
 local function Toggle(p, txt, subTxt, def, cb)
     local h = (subTxt and subTxt ~= "") and 40 or 32
@@ -1064,29 +1067,21 @@ local function Toggle(p, txt, subTxt, def, cb)
     local dot = Make("Frame", {Size = UDim2.new(0, 14, 0, 14), Position = def and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.new(1, 1, 1)}, pill)
     Make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
     local on = def
-    r.MouseButton1Click:Connect(function()
-        on = not on
+    local function setToggle(val, silent)
+        on = not not val
         Tween:Create(pill, TweenInfo.new(0.15), {BackgroundColor3 = on and Theme.Main or Color3.fromRGB(48, 52, 50)}):Play()
         Tween:Create(dot, TweenInfo.new(0.15), {Position = on and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0)}):Play()
         st.Color = on and Theme.Stroke or Color3.fromRGB(55, 62, 58)
         st.Transparency = on and 0.25 or 0.4
-        cb(on)
-    end)
+        if not silent then cb(on) end
+    end
+    r.MouseButton1Click:Connect(function() setToggle(not on, false) end)
     OnTheme(function() if on then pill.BackgroundColor3, st.Color = Theme.Main, Theme.Stroke end end)
+    if txt ~= "Auto-Load" then
+        local uid = tostring(p.Name) .. "_" .. txt
+        UIControls[uid] = {type = "toggle", get = function() return on end, set = function(v) setToggle(v, false) end}
+    end
     return r
-end
-
-local function Slider(p, txt, subTxt, minV, maxV, defV, isFloat, fmtFn, cb)
-    local r = Make("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.2}, p)
-    Make("UICorner", {CornerRadius = UDim.new(0, 8)}, r)
-    Make("UIStroke", {Color = Color3.fromRGB(55, 62, 58), Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, r)
-    Make("TextLabel", {Size = UDim2.new(1, -76, 0, 15), Position = UDim2.new(0, 10, 0, 5), BackgroundTransparency = 1, Text = txt, TextColor3 = Color3.fromRGB(240, 245, 240), Font = Enum.Font.ArialBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, r)
-    Make("TextLabel", {Size = UDim2.new(1, -76, 0, 11), Position = UDim2.new(0, 10, 0, 21), BackgroundTransparency = 1, Text = subTxt, TextColor3 = Color3.fromRGB(115, 125, 120), Font = Enum.Font.Arial, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, r)
-    local b = Make("TextButton", {Size = UDim2.new(0, 64, 0, 22), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.Main, Text = btxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.ArialBold, TextSize = 11}, r)
-    Make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
-    b.MouseButton1Click:Connect(function() cb(b) end)
-    OnTheme(function() b.BackgroundColor3 = Theme.Main end)
-    return b
 end
 
 local function Slider(p, txt, subTxt, minV, maxV, defV, isFloat, fmtFn, cb)
@@ -1103,9 +1098,11 @@ local function Slider(p, txt, subTxt, minV, maxV, defV, isFloat, fmtFn, cb)
     local knob = Make("Frame", {Size = UDim2.new(0, 13, 0, 13), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((defV - minV) / (maxV - minV), 0, 0.5, 0), BackgroundColor3 = Theme.Bright}, bar)
     Make("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
     local hit = Make("TextButton", {Size = UDim2.new(1, 0, 1, 20), Position = UDim2.new(0, 0, 0.5, -10), BackgroundTransparency = 1, Text = ""}, bar)
+    local curVal = defV
     local function setVal(v)
         v = isFloat and (math.floor(v * 100 + 0.5) / 100) or math.floor(v + 0.5)
         v = math.clamp(v, minV, maxV)
+        curVal = v
         local pct = (v - minV) / (maxV - minV)
         fill.Size, knob.Position, vLbl.Text = UDim2.new(pct, 0, 1, 0), UDim2.new(pct, 0, 0.5, 0), fmtFn(v)
         cb(v)
@@ -1121,6 +1118,8 @@ local function Slider(p, txt, subTxt, minV, maxV, defV, isFloat, fmtFn, cb)
     UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end end)
     UIS.InputChanged:Connect(function(i) if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then upd(i.Position.X) end end)
     OnTheme(function() vLbl.TextColor3, fill.BackgroundColor3, knob.BackgroundColor3 = Theme.Bright, Theme.Main, Theme.Bright end)
+    local uid = tostring(p.Name) .. "_" .. txt
+    UIControls[uid] = {type = "slider", get = function() return curVal end, set = function(v) if type(v) == "number" then setVal(v) end end}
     return setVal
 end
 local ep = Make("Frame", {Size = UDim2.new(0, 260, 0, 220), Position = UDim2.new(0.5, -130, 0.5, -110), BackgroundColor3 = Color3.fromRGB(14, 16, 15), Visible = false, ZIndex = 50, Active = true}, gui)
@@ -1306,6 +1305,78 @@ BtnRow(pVisual, "Shoot Sound Preset", "Select custom gunshot sound", "None", fun
     btn.Text = State.ShootPreset
     ApplyShootSounds()
 end)
+local Lighting = game:GetService("Lighting")
+
+local function UpdateShaders()
+    for _, name in ipairs({"ZelenkaBloom", "ZelenkaCC", "ZelenkaSunRays"}) do
+        local old = Lighting:FindFirstChild(name)
+        if old then old:Destroy() end
+    end
+    if not State.Shaders then return end
+
+    local bloom = Instance.new("BloomEffect")
+    bloom.Name = "ZelenkaBloom"
+    bloom.Intensity = State.ShaderBloom
+    bloom.Size = 24
+    bloom.Threshold = 1.15
+    bloom.Parent = Lighting
+
+    local cc = Instance.new("ColorCorrectionEffect")
+    cc.Name = "ZelenkaCC"
+    cc.Brightness = State.ShaderBright
+    cc.Contrast = State.ShaderContrast
+    cc.Saturation = State.ShaderSat
+    cc.Parent = Lighting
+
+    local rays = Instance.new("SunRaysEffect")
+    rays.Name = "ZelenkaSunRays"
+    rays.Intensity = 0.12
+    rays.Spread = 0.65
+    rays.Parent = Lighting
+end
+
+Section(pVisual, "Custom Shaders")
+Toggle(pVisual, "Enable Shaders", "Cinema Bloom, ColorCorrection & SunRays", false, function(v)
+    State.Shaders = v
+    UpdateShaders()
+end)
+Slider(pVisual, "Saturation", "Color intensity (-0.5 to 1.0)", -0.5, 1.0, 0.25, true, function(v) return tostring(v) end, function(v)
+    State.ShaderSat = v
+    UpdateShaders()
+end)
+Slider(pVisual, "Contrast", "Image contrast (-0.3 to 0.8)", -0.3, 0.8, 0.15, true, function(v) return tostring(v) end, function(v)
+    State.ShaderContrast = v
+    UpdateShaders()
+end)
+Slider(pVisual, "Brightness", "Overall exposure (-0.2 to 0.4)", -0.2, 0.4, 0.03, true, function(v) return tostring(v) end, function(v)
+    State.ShaderBright = v
+    UpdateShaders()
+end)
+Slider(pVisual, "Bloom Glow", "Neon & light glow (0 to 1.5)", 0, 1.5, 0.45, true, function(v) return tostring(v) end, function(v)
+    State.ShaderBloom = v
+    UpdateShaders()
+end)
+local origClockTime = Lighting.ClockTime
+
+task.spawn(function()
+    while gui and gui.Parent do
+        if State.TimeChanger then
+            Lighting.ClockTime = State.ClockTime
+        end
+        task.wait(0.2)
+    end
+end)
+
+Section(pVisual, "World Time")
+Toggle(pVisual, "Time Changer", "Override map time of day", false, function(v)
+    State.TimeChanger = v
+    Lighting.ClockTime = v and State.ClockTime or origClockTime
+end)
+Slider(pVisual, "Clock Time", "Set time of day (0 - 24h)", 0, 24, 14, true, function(v) return tostring(v) .. "h" end, function(v)
+    State.ClockTime = v
+    if State.TimeChanger then Lighting.ClockTime = v end
+end)
+
 Toggle(pVisual, "Old Gun Equip Sound", "Play classic equip sound on tool equip", false, function(v) State.OldEquip = v end)
 Toggle(pVisual, "No Reload Animation", "Block weapon reload/equip animations", false, function(v) State.NoReload = v end)
 
@@ -1452,6 +1523,198 @@ end
 
 if LP.Character then WatchCharacter(LP.Character) end
 LP.CharacterAdded:Connect(WatchCharacter)
+
+local HttpService = game:GetService("HttpService")
+local cfgFolder = "ZelenkaMMV_Configs"
+local cfgFile = cfgFolder .. "/configs_v2.json"
+
+local CfgData = {
+    selected = 1,
+    autoLoadId = nil,
+    list = {}
+}
+
+local function CaptureCurrentUI()
+    local snap = {}
+    for k, ctrl in pairs(UIControls) do
+        snap[k] = ctrl.get()
+    end
+    return snap
+end
+
+local function ApplySnapshotToUI(snap)
+    if type(snap) ~= "table" then return end
+    task.spawn(function()
+        for k, val in pairs(snap) do
+            local ctrl = UIControls[k]
+            if ctrl and ctrl.set and ctrl.get() ~= val then
+                pcall(function() ctrl.set(val) end)
+                task.wait()
+            end
+        end
+    end)
+end
+
+local function SaveCfgDisk()
+    if writefile then
+        pcall(function()
+            if makefolder and isfolder and not isfolder(cfgFolder) then makefolder(cfgFolder) end
+            writefile(cfgFile, HttpService:JSONEncode(CfgData))
+        end)
+    end
+end
+
+local function LoadCfgDisk()
+    if readfile and isfile and isfile(cfgFile) then
+        local ok, raw = pcall(function() return readfile(cfgFile) end)
+        if ok and raw then
+            local ok2, parsed = pcall(function() return HttpService:JSONDecode(raw) end)
+            if ok2 and type(parsed) == "table" and type(parsed.list) == "table" then
+                CfgData = parsed
+            end
+        end
+    end
+    if #CfgData.list == 0 then
+        table.insert(CfgData.list, {name = "1", data = CaptureCurrentUI()})
+        CfgData.selected = 1
+        SaveCfgDisk()
+    end
+    CfgData.selected = math.clamp(tonumber(CfgData.selected) or 1, 1, #CfgData.list)
+end
+
+LoadCfgDisk()
+
+Section(pConfigs, "Config Manager")
+
+local countLbl = Make("TextLabel", {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = "Total Configs: " .. #CfgData.list, TextColor3 = Theme.Bright, Font = Enum.Font.ArialBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left}, pConfigs)
+
+local screenBox = Make("Frame", {Size = UDim2.new(1, 0, 0, 118), BackgroundColor3 = Color3.fromRGB(12, 15, 13), BackgroundTransparency = 0.1}, pConfigs)
+Make("UICorner", {CornerRadius = UDim.new(0, 8)}, screenBox)
+local screenStroke = Make("UIStroke", {Color = Theme.Stroke, Thickness = 1.2, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, screenBox)
+
+local scrollList = Make("ScrollingFrame", {Size = UDim2.new(1, -10, 1, -10), Position = UDim2.new(0, 5, 0, 5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Main, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y}, screenBox)
+local listLayout = Make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, scrollList)
+
+local renameBox = Make("TextBox", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromRGB(16, 19, 17), BackgroundTransparency = 0.15, PlaceholderText = "Enter new config name here...", PlaceholderColor3 = Color3.fromRGB(105, 115, 110), Text = "", TextColor3 = Color3.fromRGB(240, 245, 240), Font = Enum.Font.ArialBold, TextSize = 11, ClearTextOnFocus = false}, pConfigs)
+Make("UICorner", {CornerRadius = UDim.new(0, 8)}, renameBox)
+Make("UIStroke", {Color = Color3.fromRGB(55, 62, 58), Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, renameBox)
+
+local RefreshConfigList
+RefreshConfigList = function()
+    for _, ch in ipairs(scrollList:GetChildren()) do
+        if ch:IsA("TextButton") then ch:Destroy() end
+    end
+    countLbl.Text = "Total Configs: " .. #CfgData.list .. (CfgData.autoLoadId and (" | Auto-Load: #" .. CfgData.autoLoadId) or "")
+    for i, item in ipairs(CfgData.list) do
+        local isSel = (i == CfgData.selected)
+        local isAuto = (i == CfgData.autoLoadId)
+        local row = Make("TextButton", {
+            Size = UDim2.new(1, -4, 0, 28),
+            BackgroundColor3 = isSel and Theme.Main or Color3.fromRGB(20, 24, 22),
+            BackgroundTransparency = isSel and 0.65 or 0.25,
+            Text = "",
+            AutoButtonColor = false
+        }, scrollList)
+        Make("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
+        local rSt = Make("UIStroke", {
+            Color = isSel and Theme.Bright or Color3.fromRGB(48, 54, 50),
+            Thickness = isSel and 1.5 or 1,
+            Transparency = isSel and 0 or 0.45,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        }, row)
+        Make("TextLabel", {
+            Size = UDim2.new(1, -16, 1, 0),
+            Position = UDim2.new(0, 8, 0, 0),
+            BackgroundTransparency = 1,
+            Text = (isSel and "▶ " or "   ") .. item.name .. (isAuto and "  [AUTO]" or ""),
+            TextColor3 = isSel and Color3.new(1, 1, 1) or Color3.fromRGB(205, 215, 210),
+            Font = isSel and Enum.Font.ArialBold or Enum.Font.Arial,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left
+        }, row)
+        row.MouseButton1Click:Connect(function()
+            CfgData.selected = i
+            renameBox.Text = item.name
+            RefreshConfigList()
+        end)
+    end
+end
+
+OnTheme(function()
+    countLbl.TextColor3 = Theme.Bright
+    screenStroke.Color = Theme.Stroke
+    scrollList.ScrollBarImageColor3 = Theme.Main
+    RefreshConfigList()
+end)
+
+RefreshConfigList()
+
+BtnRow(pConfigs, "Apply Config", "Load selected config & update all UI switches", "Apply", function()
+    local item = CfgData.list[CfgData.selected]
+    if item then
+        ApplySnapshotToUI(item.data)
+        SaveCfgDisk()
+    end
+end)
+
+BtnRow(pConfigs, "Save to Selected", "Overwrite selected config with current settings", "Save", function()
+    local item = CfgData.list[CfgData.selected]
+    if item then
+        item.data = CaptureCurrentUI()
+        SaveCfgDisk()
+        RefreshConfigList()
+    end
+end)
+
+BtnRow(pConfigs, "Create New Config", "Add new config numbered in order", "Create", function()
+    local nextNum = tostring(#CfgData.list + 1)
+    table.insert(CfgData.list, {name = nextNum, data = CaptureCurrentUI()})
+    CfgData.selected = #CfgData.list
+    renameBox.Text = nextNum
+    SaveCfgDisk()
+    RefreshConfigList()
+end)
+
+BtnRow(pConfigs, "Rename Config", "Apply name typed in the box above", "Rename", function()
+    local item = CfgData.list[CfgData.selected]
+    local newName = renameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+    if item and newName ~= "" then
+        item.name = newName
+        SaveCfgDisk()
+        RefreshConfigList()
+    end
+end)
+
+BtnRow(pConfigs, "Delete Config", "Remove selected config from list", "Delete", function()
+    if #CfgData.list <= 1 then return end
+    if CfgData.autoLoadId == CfgData.selected then
+        CfgData.autoLoadId = nil
+    elseif CfgData.autoLoadId and CfgData.autoLoadId > CfgData.selected then
+        CfgData.autoLoadId = CfgData.autoLoadId - 1
+    end
+    table.remove(CfgData.list, CfgData.selected)
+    CfgData.selected = math.clamp(CfgData.selected, 1, #CfgData.list)
+    SaveCfgDisk()
+    RefreshConfigList()
+end)
+
+Toggle(pConfigs, "Auto-Load", "Automatically apply selected config on script start", (CfgData.autoLoadId == CfgData.selected), function(v)
+    if v then
+        CfgData.autoLoadId = CfgData.selected
+    else
+        CfgData.autoLoadId = nil
+    end
+    SaveCfgDisk()
+    RefreshConfigList()
+end)
+
+if CfgData.autoLoadId and CfgData.list[CfgData.autoLoadId] then
+    CfgData.selected = CfgData.autoLoadId
+    task.defer(function()
+        ApplySnapshotToUI(CfgData.list[CfgData.autoLoadId].data)
+        RefreshConfigList()
+    end)
+end
 
 task.spawn(function()
     while gui and gui.Parent do
